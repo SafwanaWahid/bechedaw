@@ -77,6 +77,7 @@ bechedaw/
 │   │   └── types/
 │   └── package.json
 │
+├── .gitignore
 └── README.md
 ```
 
@@ -91,21 +92,21 @@ bechedaw/
 
 ## Installation and Setup
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
-git clone [YOUR_GITHUB_REPOSITORY_URL]
+git clone https://github.com/SafwanaWahid/bechedaw.git
 cd bechedaw
 ```
 
-### 2. Configure the backend
+### 2. Configure the Backend
 
 ```bash
 cd server
 npm install
 ```
 
-Create a `.env` file inside the server directory and configure:
+Create a `.env` file inside the server directory:
 
 ```env
 PORT=5000
@@ -127,15 +128,15 @@ SSLCOMMERZ_STORE_PASSWORD=your_store_password
 SSLCOMMERZ_IS_LIVE=false
 ```
 
-Start the backend:
+Install dependencies and start the backend:
 
 ```bash
 npm run dev
 ```
 
-The API runs at `http://localhost:5000`.
+The backend API runs at `http://localhost:5000`.
 
-### 3. Configure the frontend
+### 3. Configure the Frontend
 
 Open another terminal:
 
@@ -144,7 +145,7 @@ cd client
 npm install
 ```
 
-Create `.env.local` inside the client directory:
+Create a `.env.local` file inside the client directory:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:5000/api
@@ -156,7 +157,7 @@ Start the frontend:
 npm run dev
 ```
 
-The application runs at `http://localhost:3000`.
+The frontend runs at `http://localhost:3000`.
 
 ## Main URLs
 
@@ -216,6 +217,7 @@ The application runs at `http://localhost:3000`.
 ## Testing
 
 The application has been tested locally for:
+
 - User authentication and session persistence.
 - Product browsing, searching, filtering, and sorting.
 - Seller application and listing management.
@@ -223,7 +225,7 @@ The application has been tested locally for:
 - Order management and reviews.
 - Gemini AI product recommendations.
 - SSLCommerz sandbox checkout and payment verification.
-- Production frontend build.
+- Frontend production build.
 
 ## Production Build
 
@@ -236,14 +238,14 @@ npm run build
 
 ## Project Information
 
-- **Project:** Bechedaw
-- **Live Website:** [ADD DEPLOYED WEBSITE URL]
-- **GitHub Repository:** [ADD GITHUB REPOSITORY URL]
-- **Admin Test Account:** [ADD ADMIN TEST CREDENTIALS SECURELY]
-- **Seller Test Account:** [ADD SELLER TEST CREDENTIALS SECURELY]
-- **Buyer Test Account:** [ADD BUYER TEST CREDENTIALS SECURELY]
+- **Project Name:** Bechedaw
+- **Live Website:** [Add deployed website URL]
+- **GitHub Repository:** https://github.com/SafwanaWahid/bechedaw
+- **Admin Test Account:** [Add test account details]
+- **Seller Test Account:** [Add test account details]
+- **Buyer Test Account:** [Add test account details]
 
-Never publish real passwords, API keys, database credentials, or payment gateway secrets in a public repository.
+Test account details should only be included if the accounts are safe to share. Never publish real passwords, API keys, database credentials, or payment gateway secrets.
 
 ---
 
