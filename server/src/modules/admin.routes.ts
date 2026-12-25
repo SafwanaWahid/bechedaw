@@ -1,0 +1,292 @@
+
+import { Router } from "express";
+import { ObjectId } from "mongodb";
+import { getDatabase } from "../config/database";
+import { AuthRequest, requireAuth, requireRole } from "../middleware/auth";
+
+const router = Router();
+
+router.use(requireAuth, requireRole("admin"));
+
+router.get("/overview", async (_req, res, next) => {
+  try {
+    const db = getDatabase();
+
+    const [users, sellers, listings, pendingListings, orders, revenue, categories] =
+      await Promise.all([
+        db.collection("user").countDocuments(),
+        db.collection("user").countDocuments({
+          role: "seller",
+          sellerStatus: "approved",
+        }),
+        db.collection("listings").countDocuments(),
+        db.collection("listings").countDocuments({ status: "pending" }),
+        db.collection("orders").countDocuments(),
+        db.collection("orders")
+          .aggregate([
+            { $match: { paymentStatus: "paid" } },
+            { $group: { _id: null, total: { $sum: "$amount" } } },
+          ])
+          .toArray(),
+        db.collection("categories").countDocuments({ isActive: true }),
+      ]);
+
+    res.json({
+      success: true,
+      data: {
+        users,
+        sellers,
+        listings,
+        pendingListings,
+        orders,
+        revenue: revenue[0]?.total ?? 0,
+        categories,
+      },
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get("/listings/pending", async (_req, res, next) => {
+  try {
+    const listings = await getDatabase()
+      .collection("listings")
+      .aggregate([
+        { $match: { status: "pending" } },
+        {
+          $lookup: {
+            from: "user",
+            localField: "sellerId",
+            foreignField: "_id",
+            as: "seller",
+          },
+        },
+        {
+          $unwind: {
+            path: "$seller",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        { $sort: { createdAt: -1 } },
+      ])
+      .toArray();
+
+    res.json({ success: true, data: listings });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get("/sellers/pending", async (_req, res, next) => {
+  try {
+    const applications = await getDatabase()
+      .collection("sellerApplications")
+      .aggregate([
+        { $match: { status: "pending" } },
+        {
+          $lookup: {
+            from: "user",
+            localField: "userId",
+            foreignField: "_id",
+            as: "user",
+          },
+        },
+        {
+          $unwind: {
+            path: "$user",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        { $sort: { createdAt: -1 } },
+      ])
+      .toArray();
+
+    res.json({ success: true, data: applications });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.patch("/listings/:id/status", async (req, res, next) => {
+  try {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+
+    if (!ObjectId.isValid(id) || !["approved", "rejected"].includes(req.body.status)) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid listing status update",
+      });
+      return;
+    }
+
+    const result = await getDatabase()
+      .collection("listings")
+      .updateOne(
+        { _id: new ObjectId(id), status: "pending" },
+        {
+          $set: {
+            status: req.body.status,
+            updatedAt: new Date(),
+          },
+        }
+      );
+
+    if (!result.matchedCount) {
+      res.status(404).json({
+        success: false,
+        message: "Pending listing not found",
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      message: `Listing ${req.body.status}`,
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.patch("/sellers/:id/status", async (req: AuthRequest, res, next) => {
+  try {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+
+    if (!ObjectId.isValid(id) || !["approved", "rejected"].includes(req.body.status)) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid seller status update",
+      });
+      return;
+    }
+
+    const db = getDatabase();
+    const objectId = new ObjectId(id);
+
+    const application = await db.collection("sellerApplications").findOne({
+      status: "pending",
+      $or: [{ _id: objectId }, { userId: objectId }],
+    });
+
+    if (!application) {
+      res.status(404).json({
+        success: false,
+        message: "Pending seller application not found",
+      });
+      return;
+    }
+
+    const userId = application.userId;
+
+    const userResult = await db.collection("user").updateOne(
+      { _id: userId },
+      {
+        $set: {
+          role: req.body.status === "approved" ? "seller" : "user",
+          sellerStatus: req.body.status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (!userResult.matchedCount) {
+      res.status(404).json({
+        success: false,
+        message: "Applicant account not found",
+      });
+      return;
+    }
+
+    await db.collection("sellerApplications").updateOne(
+      { _id: application._id, status: "pending" },
+      {
+        $set: {
+          status: req.body.status,
+          reviewedBy: req.user!._id,
+          reviewedAt: new Date(),
+        },
+      }
+    );
+
+    res.json({
+      success: true,
+      message: `Seller ${req.body.status}`,
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get("/analytics", async (_req, res, next) => {
+  try {
+    const db = getDatabase();
+
+    const [monthlyRevenue, listingStatuses, popularCategories] =
+      await Promise.all([
+        db.collection("orders")
+          .aggregate([
+            { $match: { paymentStatus: "paid" } },
+            {
+              $group: {
+                _id: {
+                  year: { $year: "$createdAt" },
+                  month: { $month: "$createdAt" },
+                },
+                revenue: { $sum: "$amount" },
+                orders: { $sum: 1 },
+              },
+            },
+            { $sort: { "_id.year": 1, "_id.month": 1 } },
+          ])
+          .toArray(),
+        db.collection("listings")
+          .aggregate([
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+            {
+              $project: {
+                _id: 0,
+                status: "$_id",
+                count: 1,
+              },
+            },
+          ])
+          .toArray(),
+        db.collection("listings")
+          .aggregate([
+            { $match: { status: "approved" } },
+            {
+              $lookup: {
+                from: "categories",
+                localField: "categoryId",
+                foreignField: "_id",
+                as: "category",
+              },
+            },
+            { $unwind: "$category" },
+            {
+              $group: {
+                _id: "$category.name",
+                count: { $sum: 1 },
+              },
+            },
+            { $sort: { count: -1 } },
+            { $limit: 8 },
+          ])
+          .toArray(),
+      ]);
+
+    res.json({
+      success: true,
+      data: {
+        monthlyRevenue,
+        listingStatuses,
+        popularCategories,
+      },
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+export default router;
