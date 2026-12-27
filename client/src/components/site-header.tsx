@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -8,7 +9,12 @@ export default function SiteHeader() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
 
-  const userRole = (session?.user as { role?: string } | undefined)?.role;
+  const currentUser = session?.user as
+    | { role?: string; sellerStatus?: string }
+    | undefined;
+
+  const userRole = currentUser?.role;
+  const sellerStatus = currentUser?.sellerStatus;
 
   async function handleLogout() {
     await authClient.signOut();
@@ -49,6 +55,15 @@ export default function SiteHeader() {
                   className="rounded-lg bg-[#f7f7f0] px-4 py-2.5 text-sm font-semibold !text-[#1d5945] transition hover:bg-[#e9eee5]"
                 >
                   Admin Dashboard
+                </Link>
+              )}
+
+              {userRole === "seller" && sellerStatus === "approved" && (
+                <Link
+                  href="/seller-dashboard"
+                  className="rounded-lg bg-[#f7f7f0] px-4 py-2.5 text-sm font-semibold !text-[#1d5945] transition hover:bg-[#e9eee5]"
+                >
+                  Seller Dashboard
                 </Link>
               )}
 
