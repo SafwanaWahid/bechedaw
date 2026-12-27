@@ -219,39 +219,59 @@ async function markPaymentFailed(
 }
 
 router.post("/payments/sslcommerz/success", async (req, res) => {
+  console.log("[SSLCommerz] Success callback received", {
+    hasTransactionId: Boolean(req.body?.tran_id),
+    hasValidationId: Boolean(req.body?.val_id),
+  });
+
   try {
     const orderId = await completeVerifiedPayment(req.body ?? {});
 
     if (!orderId) {
+      console.error("[SSLCommerz] Payment verification returned no order");
       res.redirect(redirectToClient("verification_failed"));
       return;
     }
 
+    console.log("[SSLCommerz] Payment verified successfully");
     res.redirect(redirectToClient("success", orderId));
-  } catch {
+  } catch (error) {
+    console.error("[SSLCommerz] Success callback error:", error);
     res.redirect(redirectToClient("verification_failed"));
   }
 });
 
 router.post("/payments/sslcommerz/fail", async (req, res) => {
+  console.log("[SSLCommerz] Failure callback received");
+
   try {
     const orderId = await markPaymentFailed(req.body ?? {}, "failed");
     res.redirect(redirectToClient("failed", orderId ?? undefined));
-  } catch {
+  } catch (error) {
+    console.error("[SSLCommerz] Failure callback error:", error);
     res.redirect(redirectToClient("failed"));
   }
 });
 
 router.post("/payments/sslcommerz/cancel", async (req, res) => {
+  console.log("[SSLCommerz] Cancellation callback received");
+
   try {
     const orderId = await markPaymentFailed(req.body ?? {}, "cancelled");
     res.redirect(redirectToClient("cancelled", orderId ?? undefined));
-  } catch {
+  } catch (error) {
+    console.error("[SSLCommerz] Cancellation callback error:", error);
     res.redirect(redirectToClient("cancelled"));
   }
 });
 
 router.post("/payments/sslcommerz/ipn", async (req, res) => {
+  console.log("[SSLCommerz] IPN received", {
+    status: String(req.body?.status ?? ""),
+    hasTransactionId: Boolean(req.body?.tran_id),
+    hasValidationId: Boolean(req.body?.val_id),
+  });
+
   try {
     const body = req.body ?? {};
     const status = String(body.status ?? "");
@@ -265,11 +285,11 @@ router.post("/payments/sslcommerz/ipn", async (req, res) => {
     }
 
     res.status(200).send("OK");
-  } catch {
+  } catch (error) {
+    console.error("[SSLCommerz] IPN processing error:", error);
     res.status(500).send("Payment notification processing failed");
   }
 });
-
 router.use(requireAuth);
 
 router.post(
