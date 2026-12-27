@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -8,6 +7,8 @@ import { authClient } from "@/lib/auth-client";
 export default function SiteHeader() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
+
+  const userRole = (session?.user as { role?: string } | undefined)?.role;
 
   async function handleLogout() {
     await authClient.signOut();
@@ -42,6 +43,15 @@ export default function SiteHeader() {
             <span className="text-sm text-[#68766e]">Loading...</span>
           ) : session ? (
             <>
+              {userRole === "admin" && (
+                <Link
+                  href="/admin"
+                  className="rounded-lg bg-[#f7f7f0] px-4 py-2.5 text-sm font-semibold !text-[#1d5945] transition hover:bg-[#e9eee5]"
+                >
+                  Admin Dashboard
+                </Link>
+              )}
+
               <Link
                 href="/dashboard"
                 className="hidden rounded-lg border border-[#e6e8df] px-4 py-2.5 text-sm font-semibold !text-[#17251f] transition hover:bg-[#f7f7f0] sm:inline-flex"
