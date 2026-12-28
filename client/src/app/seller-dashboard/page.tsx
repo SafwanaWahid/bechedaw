@@ -346,6 +346,12 @@ export default function SellerDashboardPage() {
                 </div>
               ) : (
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredListings.length === 0 && (
+                    <div className="rounded-2xl border border-[#e6e8df] bg-white p-8 text-center text-[#68766e] sm:col-span-2 lg:col-span-3">
+                      <h3 className="font-bold text-[#17251f]">No matching listings</h3>
+                      <p className="mt-2 text-sm">Try another search term or status filter.</p>
+                    </div>
+                  )}
                   {filteredListings.map((listing) => (
                     <article
                       key={listing._id}
@@ -427,6 +433,12 @@ export default function SellerDashboardPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {filteredOrders.length === 0 && (
+                    <div className="rounded-2xl border border-[#e6e8df] bg-white p-8 text-center text-[#68766e]">
+                      <h3 className="font-bold text-[#17251f]">No matching orders</h3>
+                      <p className="mt-2 text-sm">Try another search term or status filter.</p>
+                    </div>
+                  )}
                   {filteredOrders.map((order) => (
                     <article
                       key={order._id}
@@ -545,4 +557,5 @@ function formatDate(value: string) {
     year: "numeric",
   });
 }
+
 
