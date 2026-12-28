@@ -245,12 +245,21 @@ export default function SellerDashboardPage() {
               This dashboard is available to sellers whose applications have
               been approved by an administrator.
             </p>
-            <Link
-              href="/dashboard"
-              className="mt-5 inline-block font-semibold !text-[#1d5945] hover:underline"
-            >
-              Return to my account
-            </Link>
+            {user.sellerStatus === "rejected" ? (
+              <Link
+                href="/become-seller"
+                className="mt-5 inline-flex rounded-full bg-[#1d5945] px-6 py-3 font-semibold !text-white hover:bg-[#164735]"
+              >
+                Reapply as seller
+              </Link>
+            ) : (
+              <Link
+                href="/dashboard"
+                className="mt-5 inline-block font-semibold !text-[#1d5945] hover:underline"
+              >
+                Return to my account
+              </Link>
+            )}
           </div>
         )}
 
@@ -557,5 +566,6 @@ function formatDate(value: string) {
     year: "numeric",
   });
 }
+
 
 
