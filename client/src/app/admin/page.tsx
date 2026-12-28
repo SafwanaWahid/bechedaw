@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -172,6 +172,24 @@ export default function AdminDashboardPage() {
     }
   }, [isPending, session, user?.role]);
 
+  const filteredListings = listings.filter((listing) => {
+    const query = listingSearch.trim().toLowerCase();
+    return (
+      listing.title.toLowerCase().includes(query) ||
+      listing.location.toLowerCase().includes(query) ||
+      (listing.seller?.name ?? "").toLowerCase().includes(query) ||
+      (listing.seller?.email ?? "").toLowerCase().includes(query)
+    );
+  });
+
+  const filteredApplications = applications.filter((application) => {
+    const query = sellerSearch.trim().toLowerCase();
+    return (
+      (application.businessName ?? "").toLowerCase().includes(query) ||
+      (application.user?.name ?? "").toLowerCase().includes(query) ||
+      (application.user?.email ?? "").toLowerCase().includes(query)
+    );
+  });
   async function updateStatus(
     type: "listings" | "sellers",
     id: string,
@@ -208,26 +226,8 @@ export default function AdminDashboardPage() {
     }
   }
 
-  const filteredListings = listings.filter((listing) => {
-    const query = listingSearch.trim().toLowerCase();
 
-    return (
-      listing.title.toLowerCase().includes(query) ||
-      listing.location.toLowerCase().includes(query) ||
-      (listing.seller?.name ?? "").toLowerCase().includes(query) ||
-      (listing.seller?.email ?? "").toLowerCase().includes(query)
-    );
-  });
 
-  const filteredApplications = applications.filter((application) => {
-    const query = sellerSearch.trim().toLowerCase();
-
-    return (
-      (application.businessName ?? "").toLowerCase().includes(query) ||
-      (application.user?.name ?? "").toLowerCase().includes(query) ||
-      (application.user?.email ?? "").toLowerCase().includes(query)
-    );
-  });
 
   const formatStatus = (value: string) =>
     value.replaceAll("_", " ").replaceAll("-", " ");
@@ -727,3 +727,5 @@ export default function AdminDashboardPage() {
     </main>
   );
 }
+
+
