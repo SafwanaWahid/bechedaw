@@ -1,4 +1,4 @@
-
+﻿
 "use client";
 
 import Link from "next/link";
@@ -268,6 +268,10 @@ export default function DashboardPage() {
   const [reviewingOrderId, setReviewingOrderId] = useState("");
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
+  const [paymentNotice, setPaymentNotice] = useState<{
+    tone: "success" | "warning" | "error";
+    message: string;
+  } | null>(null);
 
   const sessionUserId = session?.user.id;
 
@@ -276,6 +280,35 @@ export default function DashboardPage() {
       router.replace("/login");
     }
   }, [isPending, session, router]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paymentStatus = params.get("payment");
+
+    const notices: Record<string, { tone: "success" | "warning" | "error"; message: string }> = {
+      success: {
+        tone: "success",
+        message: "Your payment has been verified successfully. Your order is now being processed.",
+      },
+      verification_failed: {
+        tone: "warning",
+        message: "We could not verify this payment automatically. Please contact support before trying to pay again.",
+      },
+      failed: {
+        tone: "error",
+        message: "Your payment was unsuccessful. Your order has not been confirmed.",
+      },
+      cancelled: {
+        tone: "warning",
+        message: "Checkout was cancelled. Your order has not been confirmed.",
+      },
+    };
+
+    if (paymentStatus && notices[paymentStatus]) {
+      setPaymentNotice(notices[paymentStatus]);
+      router.replace("/dashboard", { scroll: false });
+    }
+  }, [router]);
 
   useEffect(() => {
     if (isPending || !sessionUserId) return;
@@ -605,6 +638,28 @@ export default function DashboardPage() {
             </Link>
           </div>
         </div>
+
+        {paymentNotice && (
+          <div
+            role="status"
+            className={`mt-8 rounded-2xl border p-5 text-sm leading-6 ${
+              paymentNotice.tone === "success"
+                ? "border-[#cbd8cc] bg-[#edf3ed] text-[#1d5945]"
+                : paymentNotice.tone === "warning"
+                  ? "border-[#ead8b9] bg-[#fff8eb] text-[#80551e]"
+                  : "border-red-200 bg-red-50 text-red-700"
+            }`}
+          >
+            <p className="font-bold">
+              {paymentNotice.tone === "success"
+                ? "Payment successful"
+                : paymentNotice.tone === "warning"
+                  ? "Payment needs attention"
+                  : "Payment failed"}
+            </p>
+            <p className="mt-1">{paymentNotice.message}</p>
+          </div>
+        )}
 
         <section className="mt-12">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
