@@ -1,4 +1,4 @@
-
+﻿
 "use client";
 
 import { useEffect, useState } from "react";
@@ -85,6 +85,8 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [actionId, setActionId] = useState("");
+  const [listingSearch, setListingSearch] = useState("");
+  const [sellerSearch, setSellerSearch] = useState("");
 
   const user = session?.user as
     | {
@@ -205,6 +207,27 @@ export default function AdminDashboardPage() {
       setActionId("");
     }
   }
+
+  const filteredListings = listings.filter((listing) => {
+    const query = listingSearch.trim().toLowerCase();
+
+    return (
+      listing.title.toLowerCase().includes(query) ||
+      listing.location.toLowerCase().includes(query) ||
+      (listing.seller?.name ?? "").toLowerCase().includes(query) ||
+      (listing.seller?.email ?? "").toLowerCase().includes(query)
+    );
+  });
+
+  const filteredApplications = applications.filter((application) => {
+    const query = sellerSearch.trim().toLowerCase();
+
+    return (
+      (application.businessName ?? "").toLowerCase().includes(query) ||
+      (application.user?.name ?? "").toLowerCase().includes(query) ||
+      (application.user?.email ?? "").toLowerCase().includes(query)
+    );
+  });
 
   const formatStatus = (value: string) =>
     value.replaceAll("_", " ").replaceAll("-", " ");
@@ -393,7 +416,16 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
 
-                {listings.length === 0 ? (
+                <input
+                  type="search"
+                  value={listingSearch}
+                  onChange={(event) => setListingSearch(event.target.value)}
+                  placeholder="Search by title, location or seller..."
+                  aria-label="Search pending listings"
+                  className="mb-5 w-full rounded-xl border border-[#dfe5dc] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d5945] sm:max-w-md"
+                />
+
+                {filteredListings.length === 0 ? (
                   <div className="rounded-2xl border border-[#e6e8df] bg-white p-10 text-center">
                     <h3 className="text-lg font-bold">All caught up!</h3>
                     <p className="mt-2 text-sm text-[#68766e]">
@@ -402,7 +434,7 @@ export default function AdminDashboardPage() {
                   </div>
                 ) : (
                   <div className="grid gap-5 md:grid-cols-2">
-                    {listings.map((listing) => (
+                    {filteredListings.map((listing) => (
                       <article
                         key={listing._id}
                         className="overflow-hidden rounded-2xl border border-[#e6e8df] bg-white"
@@ -476,7 +508,16 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
 
-                {applications.length === 0 ? (
+                <input
+                  type="search"
+                  value={sellerSearch}
+                  onChange={(event) => setSellerSearch(event.target.value)}
+                  placeholder="Search by business, applicant or email..."
+                  aria-label="Search seller applications"
+                  className="mb-5 w-full rounded-xl border border-[#dfe5dc] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d5945] sm:max-w-md"
+                />
+
+                {filteredApplications.length === 0 ? (
                   <div className="rounded-2xl border border-[#e6e8df] bg-white p-10 text-center">
                     <h3 className="text-lg font-bold">No pending applications</h3>
                     <p className="mt-2 text-sm text-[#68766e]">
@@ -485,7 +526,7 @@ export default function AdminDashboardPage() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {applications.map((application) => (
+                    {filteredApplications.map((application) => (
                       <article
                         key={application._id}
                         className="rounded-2xl border border-[#e6e8df] bg-white p-6"
