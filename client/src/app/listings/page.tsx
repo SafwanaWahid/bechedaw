@@ -1,4 +1,4 @@
-
+﻿
 "use client";
 
 import Link from "next/link";
@@ -84,7 +84,7 @@ export default function ListingsPage() {
     loadCategories();
   }, []);
 
-  const loadListings = useCallback(async () => {
+  const loadListings = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setError("");
 
@@ -121,6 +121,7 @@ export default function ListingsPage() {
 
       const response = await fetch(`${API}/listings?${params.toString()}`, {
         cache: "no-store",
+        signal,
       });
 
       const result = await response.json();
@@ -139,6 +140,8 @@ export default function ListingsPage() {
         }
       );
     } catch (err) {
+      if (signal.aborted) return;
+
       setItems([]);
       setPagination({
         page: 1,
@@ -150,12 +153,17 @@ export default function ListingsPage() {
         err instanceof Error ? err.message : "Something went wrong."
       );
     } finally {
-      setLoading(false);
+      if (!signal.aborted) {
+        setLoading(false);
+      }
     }
   }, [appliedFilters, page]);
 
   useEffect(() => {
-    loadListings();
+    const controller = new AbortController();
+    loadListings(controller.signal);
+
+    return () => controller.abort();
   }, [loadListings]);
 
   function handleFilterChange(
@@ -175,10 +183,14 @@ export default function ListingsPage() {
     const max = Number(filters.maxPrice);
 
     if (
-      filters.minPrice &&
-      filters.maxPrice &&
-      min > max
+      (filters.minPrice && (!Number.isFinite(min) || min < 0)) ||
+      (filters.maxPrice && (!Number.isFinite(max) || max < 0))
     ) {
+      setError("Please enter valid non-negative prices.");
+      return;
+    }
+
+    if (filters.minPrice && filters.maxPrice && min > max) {
       setError("Minimum price cannot be greater than maximum price.");
       return;
     }
