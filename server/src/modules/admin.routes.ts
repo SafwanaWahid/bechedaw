@@ -259,6 +259,9 @@ router.get("/analytics", async (req, res, next) => {
     };
     if (from || to) revenueMatch.createdAt = dateFilter;
 
+    const listingMatch: Record<string, unknown> = {};
+    if (from || to) listingMatch.createdAt = dateFilter;
+
     const [monthlyRevenue, listingStatuses, popularCategories] =
       await Promise.all([
         db.collection("orders")
@@ -279,6 +282,7 @@ router.get("/analytics", async (req, res, next) => {
           .toArray(),
         db.collection("listings")
           .aggregate([
+            { $match: listingMatch },
             { $group: { _id: "$status", count: { $sum: 1 } } },
             {
               $project: {
@@ -291,7 +295,7 @@ router.get("/analytics", async (req, res, next) => {
           .toArray(),
         db.collection("listings")
           .aggregate([
-            { $match: { status: "approved" } },
+            { $match: { ...listingMatch, status: "approved" } },
             {
               $lookup: {
                 from: "categories",
