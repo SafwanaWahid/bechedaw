@@ -657,7 +657,17 @@ export default function DashboardPage() {
                   ? "Payment needs attention"
                   : "Payment failed"}
             </p>
-            <p className="mt-1">{paymentNotice.message}</p>
+            <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+              <p className="flex-1">{paymentNotice.message}</p>
+              <button
+                type="button"
+                onClick={() => setPaymentNotice(null)}
+                className="rounded-full border border-current px-3 py-1 text-xs font-bold transition hover:bg-black/5"
+                aria-label="Dismiss payment notification"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 
