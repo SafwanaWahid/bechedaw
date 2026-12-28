@@ -232,15 +232,38 @@ router.patch("/sellers/:id/status", async (req: AuthRequest, res, next) => {
     next(e);
   }
 });
-router.get("/analytics", async (_req, res, next) => {
+router.get("/analytics", async (req, res, next) => {
   try {
     const db = getDatabase();
+    const from = typeof req.query.from === "string" ? new Date(req.query.from) : null;
+    const to = typeof req.query.to === "string" ? new Date(req.query.to) : null;
+
+    if (
+      (from && Number.isNaN(from.getTime())) ||
+      (to && Number.isNaN(to.getTime())) ||
+      (from && to && from > to)
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid analytics date range",
+      });
+      return;
+    }
+
+    const dateFilter: Record<string, Date> = {};
+    if (from) dateFilter.$gte = from;
+    if (to) dateFilter.$lte = to;
+
+    const revenueMatch: Record<string, unknown> = {
+      paymentStatus: "paid",
+    };
+    if (from || to) revenueMatch.createdAt = dateFilter;
 
     const [monthlyRevenue, listingStatuses, popularCategories] =
       await Promise.all([
         db.collection("orders")
           .aggregate([
-            { $match: { paymentStatus: "paid" } },
+            { $match: revenueMatch },
             {
               $group: {
                 _id: {
@@ -304,4 +327,5 @@ router.get("/analytics", async (_req, res, next) => {
 });
 
 export default router;
+
 
