@@ -152,8 +152,9 @@ router.patch("/listings/:id/status", async (req, res, next) => {
 router.patch("/sellers/:id/status", async (req: AuthRequest, res, next) => {
   try {
     const id = typeof req.params.id === "string" ? req.params.id : "";
+    const status = req.body.status;
 
-    if (!ObjectId.isValid(id) || !["approved", "rejected"].includes(req.body.status)) {
+    if (!ObjectId.isValid(id) || !["approved", "rejected"].includes(status)) {
       res.status(400).json({
         success: false,
         message: "Invalid seller status update",
@@ -177,20 +178,45 @@ router.patch("/sellers/:id/status", async (req: AuthRequest, res, next) => {
       return;
     }
 
-    const userId = application.userId;
-
-    const userResult = await db.collection("user").updateOne(
-      { _id: userId },
+    const claimed = await db.collection("sellerApplications").updateOne(
+      { _id: application._id, status: "pending" },
       {
         $set: {
-          role: req.body.status === "approved" ? "seller" : "user",
-          sellerStatus: req.body.status,
+          status,
+          reviewedBy: req.user!._id,
+          reviewedAt: new Date(),
+        },
+      }
+    );
+
+    if (!claimed.modifiedCount) {
+      res.status(409).json({
+        success: false,
+        message: "This seller application has already been reviewed",
+      });
+      return;
+    }
+
+    const userResult = await db.collection("user").updateOne(
+      { _id: application.userId },
+      {
+        $set: {
+          role: status === "approved" ? "seller" : "user",
+          sellerStatus: status,
           updatedAt: new Date(),
         },
       }
     );
 
     if (!userResult.matchedCount) {
+      await db.collection("sellerApplications").updateOne(
+        { _id: application._id, status },
+        {
+          $set: { status: "pending" },
+          $unset: { reviewedBy: "", reviewedAt: "" },
+        }
+      );
+
       res.status(404).json({
         success: false,
         message: "Applicant account not found",
@@ -198,26 +224,14 @@ router.patch("/sellers/:id/status", async (req: AuthRequest, res, next) => {
       return;
     }
 
-    await db.collection("sellerApplications").updateOne(
-      { _id: application._id, status: "pending" },
-      {
-        $set: {
-          status: req.body.status,
-          reviewedBy: req.user!._id,
-          reviewedAt: new Date(),
-        },
-      }
-    );
-
     res.json({
       success: true,
-      message: `Seller ${req.body.status}`,
+      message: `Seller ${status}`,
     });
   } catch (e) {
     next(e);
   }
 });
-
 router.get("/analytics", async (_req, res, next) => {
   try {
     const db = getDatabase();
@@ -290,3 +304,4 @@ router.get("/analytics", async (_req, res, next) => {
 });
 
 export default router;
+
