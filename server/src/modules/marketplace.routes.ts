@@ -861,6 +861,19 @@ router.post(
         message: "Review submitted",
       });
     } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === 11000
+      ) {
+        res.status(409).json({
+          success: false,
+          message: "This order has already been reviewed",
+        });
+        return;
+      }
+
       next(error);
     }
   }
