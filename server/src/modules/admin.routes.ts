@@ -8,9 +8,39 @@ const router = Router();
 
 router.use(requireAuth, requireRole("admin"));
 
-router.get("/overview", async (_req, res, next) => {
+router.get("/overview", async (req, res, next) => {
   try {
     const db = getDatabase();
+    const from = typeof req.query.from === "string" ? new Date(req.query.from) : null;
+    const to = typeof req.query.to === "string" ? new Date(req.query.to) : null;
+
+    if (
+      (from && Number.isNaN(from.getTime())) ||
+      (to && Number.isNaN(to.getTime())) ||
+      (from && to && from > to)
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid overview date range",
+      });
+      return;
+    }
+
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to as string)) {
+      to.setUTCHours(23, 59, 59, 999);
+    }
+
+    const dateFilter: Record<string, Date> = {};
+    if (from) dateFilter.$gte = from;
+    if (to) dateFilter.$lte = to;
+
+    const listingFilter: Record<string, unknown> = {};
+    const orderFilter: Record<string, unknown> = {};
+
+    if (from || to) {
+      listingFilter.createdAt = dateFilter;
+      orderFilter.createdAt = dateFilter;
+    }
 
     const [users, sellers, listings, pendingListings, orders, revenue, categories] =
       await Promise.all([
@@ -19,12 +49,20 @@ router.get("/overview", async (_req, res, next) => {
           role: "seller",
           sellerStatus: "approved",
         }),
-        db.collection("listings").countDocuments(),
-        db.collection("listings").countDocuments({ status: "pending" }),
-        db.collection("orders").countDocuments(),
+        db.collection("listings").countDocuments(listingFilter),
+        db.collection("listings").countDocuments({
+          ...listingFilter,
+          status: "pending",
+        }),
+        db.collection("orders").countDocuments(orderFilter),
         db.collection("orders")
           .aggregate([
-            { $match: { paymentStatus: "paid" } },
+            {
+              $match: {
+                ...orderFilter,
+                paymentStatus: "paid",
+              },
+            },
             { $group: { _id: null, total: { $sum: "$amount" } } },
           ])
           .toArray(),
