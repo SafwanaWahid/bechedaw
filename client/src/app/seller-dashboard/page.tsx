@@ -44,6 +44,10 @@ export default function SellerDashboardPage() {
   const [error, setError] = useState("");
   const [shippingOrderId, setShippingOrderId] = useState("");
   const [notice, setNotice] = useState("");
+  const [listingSearch, setListingSearch] = useState("");
+  const [listingFilter, setListingFilter] = useState("all");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderFilter, setOrderFilter] = useState("all");
 
   const userId = session?.user.id;
 
@@ -169,6 +173,26 @@ export default function SellerDashboardPage() {
     (order) => String(order.sellerId) === String(user.id)
   );
 
+  const filteredListings = listings.filter((listing) => {
+    const query = listingSearch.trim().toLowerCase();
+    const matchesSearch =
+      listing.title.toLowerCase().includes(query) ||
+      listing.location.toLowerCase().includes(query) ||
+      listing.condition.toLowerCase().includes(query);
+    return matchesSearch &&
+      (listingFilter === "all" || listing.status === listingFilter);
+  });
+
+  const filteredOrders = sellerOrders.filter((order) => {
+    const query = orderSearch.trim().toLowerCase();
+    const matchesSearch =
+      order._id.toLowerCase().includes(query) ||
+      order.status.toLowerCase().includes(query) ||
+      order.paymentStatus.toLowerCase().includes(query);
+    return matchesSearch &&
+      (orderFilter === "all" || order.status === orderFilter);
+  });
+
   const pendingListings = listings.filter(
     (listing) => listing.status === "pending"
   ).length;
@@ -282,6 +306,27 @@ export default function SellerDashboardPage() {
                 </p>
               </div>
 
+              <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                <input
+                  type="search"
+                  value={listingSearch}
+                  onChange={(event) => setListingSearch(event.target.value)}
+                  placeholder="Search listings..."
+                  className="w-full rounded-xl border border-[#e6e8df] bg-white px-4 py-3 text-sm outline-none focus:border-[#1d5945]"
+                />
+                <select
+                  value={listingFilter}
+                  onChange={(event) => setListingFilter(event.target.value)}
+                  className="w-full rounded-xl border border-[#e6e8df] bg-white px-4 py-3 text-sm outline-none focus:border-[#1d5945]"
+                >
+                  <option value="all">All listing statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="sold">Sold</option>
+                </select>
+              </div>
+
               {loading ? (
                 <div className="rounded-2xl border border-[#e6e8df] bg-white p-8 text-center text-[#68766e]">
                   Loading your listings...
@@ -301,7 +346,7 @@ export default function SellerDashboardPage() {
                 </div>
               ) : (
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {listings.map((listing) => (
+                  {filteredListings.map((listing) => (
                     <article
                       key={listing._id}
                       className="overflow-hidden rounded-2xl border border-[#e6e8df] bg-white"
@@ -351,6 +396,27 @@ export default function SellerDashboardPage() {
                 Manage paid orders and update their shipping status.
               </p>
 
+              <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                <input
+                  type="search"
+                  value={orderSearch}
+                  onChange={(event) => setOrderSearch(event.target.value)}
+                  placeholder="Search orders by reference or status..."
+                  className="w-full rounded-xl border border-[#e6e8df] bg-white px-4 py-3 text-sm outline-none focus:border-[#1d5945]"
+                />
+                <select
+                  value={orderFilter}
+                  onChange={(event) => setOrderFilter(event.target.value)}
+                  className="w-full rounded-xl border border-[#e6e8df] bg-white px-4 py-3 text-sm outline-none focus:border-[#1d5945]"
+                >
+                  <option value="all">All order statuses</option>
+                  <option value="pending_payment">Pending payment</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="shipped">Shipped</option>
+                  <option value="delivered">Delivered</option>
+                </select>
+              </div>
+
               {loading ? (
                 <div className="rounded-2xl border border-[#e6e8df] bg-white p-8 text-center text-[#68766e]">
                   Loading sales...
@@ -361,7 +427,7 @@ export default function SellerDashboardPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {sellerOrders.map((order) => (
+                  {filteredOrders.map((order) => (
                     <article
                       key={order._id}
                       className="rounded-2xl border border-[#e6e8df] bg-white p-5"
@@ -479,3 +545,4 @@ function formatDate(value: string) {
     year: "numeric",
   });
 }
+
