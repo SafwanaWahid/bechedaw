@@ -36,7 +36,7 @@ type SellerApplication = {
   _id: string;
   userId: string;
   businessName?: string;
-  description?: string;
+  businessDescription?: string;
   status: string;
   createdAt: string;
   user?: {
@@ -723,13 +723,13 @@ export default function AdminDashboardPage() {
                           </span>
                         </div>
 
-                        {application.description && (
+                        {application.businessDescription && (
                           <div className="mt-5 rounded-xl bg-[#f7f7f0] p-4">
                             <p className="text-xs font-semibold uppercase tracking-wide text-[#68766e]">
                               Business description
                             </p>
                             <p className="mt-2 text-sm leading-6">
-                              {application.description}
+                              {application.businessDescription}
                             </p>
                           </div>
                         )}
