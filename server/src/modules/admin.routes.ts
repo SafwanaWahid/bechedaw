@@ -504,6 +504,59 @@ router.get("/analytics", async (req, res, next) => {
   }
 });
 
+
+router.get("/audit-logs", async (req: AuthRequest, res, next) => {
+  try {
+    const db = getDatabase();
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(40, Math.max(1, Number(req.query.limit) || 10));
+    const search = String(req.query.search || "").trim().slice(0, 100);
+
+    if (
+      !Number.isInteger(page) ||
+      !Number.isInteger(limit)
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters",
+      });
+      return;
+    }
+
+    const filter: Record<string, unknown> = {};
+
+    if (search) {
+      const regex = new RegExp(escapeSearch(search), "i");
+      filter.$or = [
+        { action: regex },
+        { targetType: regex },
+      ];
+    }
+
+    const [items, total] = await Promise.all([
+      db.collection("adminAuditLogs")
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .toArray(),
+      db.collection("adminAuditLogs").countDocuments(filter),
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        items,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 export default router;
 
 
