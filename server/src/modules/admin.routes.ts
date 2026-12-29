@@ -262,7 +262,7 @@ router.get("/sellers/pending", async (req, res, next) => {
     next(e);
   }
 });
-router.patch("/listings/:id/status", async (req, res, next) => {
+router.patch("/listings/:id/status", async (req: AuthRequest, res, next) => {
   try {
     const id = typeof req.params.id === "string" ? req.params.id : "";
 
@@ -293,6 +293,14 @@ router.patch("/listings/:id/status", async (req, res, next) => {
       });
       return;
     }
+
+    await getDatabase().collection("adminAuditLogs").insertOne({
+      adminId: req.user!._id,
+      action: `listing_${req.body.status}`,
+      targetType: "listing",
+      targetId: new ObjectId(id),
+      createdAt: new Date(),
+    });
 
     res.json({
       success: true,
@@ -377,6 +385,14 @@ router.patch("/sellers/:id/status", async (req: AuthRequest, res, next) => {
       });
       return;
     }
+
+    await db.collection("adminAuditLogs").insertOne({
+      adminId: req.user!._id,
+      action: `seller_${status}`,
+      targetType: "seller",
+      targetId: application._id,
+      createdAt: new Date(),
+    });
 
     res.json({
       success: true,
