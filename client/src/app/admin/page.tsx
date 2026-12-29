@@ -70,6 +70,14 @@ type Analytics = {
   popularCategories: PopularCategory[];
 };
 
+type PendingPage<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
 type Section = "overview" | "listings" | "sellers" | "analytics";
 
 export default function AdminDashboardPage() {
@@ -87,6 +95,12 @@ export default function AdminDashboardPage() {
   const [actionId, setActionId] = useState("");
   const [listingSearch, setListingSearch] = useState("");
   const [sellerSearch, setSellerSearch] = useState("");
+  const [listingPage, setListingPage] = useState(1);
+  const [sellerPage, setSellerPage] = useState(1);
+  const [listingTotal, setListingTotal] = useState(0);
+  const [sellerTotal, setSellerTotal] = useState(0);
+  const [listingTotalPages, setListingTotalPages] = useState(1);
+  const [sellerTotalPages, setSellerTotalPages] = useState(1);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [appliedFrom, setAppliedFrom] = useState("");
@@ -152,17 +166,37 @@ export default function AdminDashboardPage() {
       if (to) query.set("to", to);
       const suffix = query.toString() ? `?${query.toString()}` : "";
 
+      const listingQuery = new URLSearchParams({
+        page: String(listingPage),
+        limit: "8",
+      });
+      if (listingSearch.trim()) listingQuery.set("search", listingSearch.trim());
+
+      const sellerQuery = new URLSearchParams({
+        page: String(sellerPage),
+        limit: "8",
+      });
+      if (sellerSearch.trim()) sellerQuery.set("search", sellerSearch.trim());
+
       const [overviewData, listingData, sellerData, analyticsData] =
         await Promise.all([
           request<Overview>(`/admin/overview${suffix}`),
-          request<AdminListing[]>("/admin/listings/pending"),
-          request<SellerApplication[]>("/admin/sellers/pending"),
+          request<PendingPage<AdminListing>>(
+            `/admin/listings/pending?${listingQuery.toString()}`
+          ),
+          request<PendingPage<SellerApplication>>(
+            `/admin/sellers/pending?${sellerQuery.toString()}`
+          ),
           request<Analytics>(`/admin/analytics${suffix}`),
         ]);
 
       setOverview(overviewData);
-      setListings(listingData);
-      setApplications(sellerData);
+      setListings(listingData.items);
+      setListingTotal(listingData.total);
+      setListingTotalPages(Math.max(1, listingData.totalPages));
+      setApplications(sellerData.items);
+      setSellerTotal(sellerData.total);
+      setSellerTotalPages(Math.max(1, sellerData.totalPages));
       setAnalytics(analyticsData);
     } catch (err) {
       setError(
@@ -179,26 +213,18 @@ export default function AdminDashboardPage() {
     if (!isPending && session && user?.role === "admin") {
       loadDashboard();
     }
-  }, [isPending, session, user?.role, appliedFrom, appliedTo]);
+  }, [
+    isPending,
+    session,
+    user?.role,
+    appliedFrom,
+    appliedTo,
+    listingPage,
+    sellerPage,
+    listingSearch,
+    sellerSearch,
+  ]);
 
-  const filteredListings = listings.filter((listing) => {
-    const query = listingSearch.trim().toLowerCase();
-    return (
-      listing.title.toLowerCase().includes(query) ||
-      listing.location.toLowerCase().includes(query) ||
-      (listing.seller?.name ?? "").toLowerCase().includes(query) ||
-      (listing.seller?.email ?? "").toLowerCase().includes(query)
-    );
-  });
-
-  const filteredApplications = applications.filter((application) => {
-    const query = sellerSearch.trim().toLowerCase();
-    return (
-      (application.businessName ?? "").toLowerCase().includes(query) ||
-      (application.user?.name ?? "").toLowerCase().includes(query) ||
-      (application.user?.email ?? "").toLowerCase().includes(query)
-    );
-  });
   async function updateStatus(
     type: "listings" | "sellers",
     id: string,
@@ -440,7 +466,7 @@ export default function AdminDashboardPage() {
                       Review pending listings
                     </h3>
                     <p className="mt-2 text-sm text-[#68766e]">
-                      {listings.length} listing(s) waiting for review.
+                      {listingTotal} listing(s) waiting for review.
                     </p>
                   </button>
 
@@ -456,7 +482,7 @@ export default function AdminDashboardPage() {
                       Review seller applications
                     </h3>
                     <p className="mt-2 text-sm text-[#68766e]">
-                      {applications.length} application(s) waiting for review.
+                      {sellerTotal} application(s) waiting for review.
                     </p>
                   </button>
                 </div>
@@ -475,13 +501,13 @@ export default function AdminDashboardPage() {
                 <input
                   type="search"
                   value={listingSearch}
-                  onChange={(event) => setListingSearch(event.target.value)}
+                  onChange={(event) => { setListingSearch(event.target.value); setListingPage(1); }}
                   placeholder="Search by title, location or seller..."
                   aria-label="Search pending listings"
                   className="mb-5 w-full rounded-xl border border-[#dfe5dc] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d5945] sm:max-w-md"
                 />
 
-                {filteredListings.length === 0 ? (
+                {listings.length === 0 ? (
                   <div className="rounded-2xl border border-[#e6e8df] bg-white p-10 text-center">
                     <h3 className="text-lg font-bold">All caught up!</h3>
                     <p className="mt-2 text-sm text-[#68766e]">
@@ -490,7 +516,7 @@ export default function AdminDashboardPage() {
                   </div>
                 ) : (
                   <div className="grid gap-5 md:grid-cols-2">
-                    {filteredListings.map((listing) => (
+                    {listings.map((listing) => (
                       <article
                         key={listing._id}
                         className="overflow-hidden rounded-2xl border border-[#e6e8df] bg-white"
@@ -552,6 +578,15 @@ export default function AdminDashboardPage() {
                     ))}
                   </div>
                 )}
+                {listingTotalPages > 1 && (
+                  <div className="mt-6 flex items-center justify-between gap-4">
+                    <p className="text-sm text-[#68766e]">Page {listingPage} of {listingTotalPages} · {listingTotal} listings</p>
+                    <div className="flex gap-2">
+                      <button type="button" disabled={listingPage <= 1} onClick={() => setListingPage((page) => page - 1)} className="rounded-lg border border-[#dfe5dc] px-4 py-2 text-sm font-semibold disabled:opacity-40">Previous</button>
+                      <button type="button" disabled={listingPage >= listingTotalPages} onClick={() => setListingPage((page) => page + 1)} className="rounded-lg bg-[#1d5945] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Next</button>
+                    </div>
+                  </div>
+                )}
               </section>
             )}
 
@@ -567,13 +602,13 @@ export default function AdminDashboardPage() {
                 <input
                   type="search"
                   value={sellerSearch}
-                  onChange={(event) => setSellerSearch(event.target.value)}
+                  onChange={(event) => { setSellerSearch(event.target.value); setSellerPage(1); }}
                   placeholder="Search by business, applicant or email..."
                   aria-label="Search seller applications"
                   className="mb-5 w-full rounded-xl border border-[#dfe5dc] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d5945] sm:max-w-md"
                 />
 
-                {filteredApplications.length === 0 ? (
+                {applications.length === 0 ? (
                   <div className="rounded-2xl border border-[#e6e8df] bg-white p-10 text-center">
                     <h3 className="text-lg font-bold">No pending applications</h3>
                     <p className="mt-2 text-sm text-[#68766e]">
@@ -582,7 +617,7 @@ export default function AdminDashboardPage() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {filteredApplications.map((application) => (
+                    {applications.map((application) => (
                       <article
                         key={application._id}
                         className="rounded-2xl border border-[#e6e8df] bg-white p-6"
@@ -648,6 +683,15 @@ export default function AdminDashboardPage() {
                         </div>
                       </article>
                     ))}
+                  </div>
+                )}
+                {sellerTotalPages > 1 && (
+                  <div className="mt-6 flex items-center justify-between gap-4">
+                    <p className="text-sm text-[#68766e]">Page {sellerPage} of {sellerTotalPages} · {sellerTotal} applications</p>
+                    <div className="flex gap-2">
+                      <button type="button" disabled={sellerPage <= 1} onClick={() => setSellerPage((page) => page - 1)} className="rounded-lg border border-[#dfe5dc] px-4 py-2 text-sm font-semibold disabled:opacity-40">Previous</button>
+                      <button type="button" disabled={sellerPage >= sellerTotalPages} onClick={() => setSellerPage((page) => page + 1)} className="rounded-lg bg-[#1d5945] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Next</button>
+                    </div>
                   </div>
                 )}
               </section>

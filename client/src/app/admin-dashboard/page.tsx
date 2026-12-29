@@ -69,6 +69,14 @@ type ApiResponse<T> = {
   message?: string;
 };
 
+type PendingPage<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
 type Tab = "overview" | "sellers" | "listings" | "analytics";
 
 async function adminRequest<T>(
@@ -120,6 +128,14 @@ export default function AdminDashboardPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [applications, setApplications] = useState<SellerApplication[]>([]);
   const [listings, setListings] = useState<Listing[]>([]);
+  const [sellerSearch, setSellerSearch] = useState("");
+  const [listingSearch, setListingSearch] = useState("");
+  const [sellerPage, setSellerPage] = useState(1);
+  const [listingPage, setListingPage] = useState(1);
+  const [sellerTotal, setSellerTotal] = useState(0);
+  const [listingTotal, setListingTotal] = useState(0);
+  const [sellerTotalPages, setSellerTotalPages] = useState(1);
+  const [listingTotalPages, setListingTotalPages] = useState(1);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState("");
@@ -198,20 +214,33 @@ export default function AdminDashboardPage() {
       if (to) query.set("to", to);
       const suffix = query.toString() ? `?${query.toString()}` : "";
 
+      const sellerQuery = new URLSearchParams({ page: String(sellerPage), limit: "8" });
+      if (sellerSearch.trim()) sellerQuery.set("search", sellerSearch.trim());
+
+      const listingQuery = new URLSearchParams({ page: String(listingPage), limit: "8" });
+      if (listingSearch.trim()) listingQuery.set("search", listingSearch.trim());
+
       const [overviewResult, sellerResult, listingResult, analyticsResult] =
         await Promise.all([
           adminRequest<ApiResponse<AdminOverview>>(token, `/overview${suffix}`),
-          adminRequest<ApiResponse<SellerApplication[]>>(
+          adminRequest<ApiResponse<PendingPage<SellerApplication>>>(
             token,
-            "/sellers/pending"
+            `/sellers/pending?${sellerQuery.toString()}`
           ),
-          adminRequest<ApiResponse<Listing[]>>(token, "/listings/pending"),
+          adminRequest<ApiResponse<PendingPage<Listing>>>(
+            token,
+            `/listings/pending?${listingQuery.toString()}`
+          ),
           adminRequest<ApiResponse<Analytics>>(token, `/analytics${suffix}`),
         ]);
 
       setOverview(overviewResult.data);
-      setApplications(sellerResult.data);
-      setListings(listingResult.data);
+      setApplications(sellerResult.data.items);
+      setSellerTotal(sellerResult.data.total);
+      setSellerTotalPages(Math.max(1, sellerResult.data.totalPages));
+      setListings(listingResult.data.items);
+      setListingTotal(listingResult.data.total);
+      setListingTotalPages(Math.max(1, listingResult.data.totalPages));
       setAnalytics(analyticsResult.data);
     } catch (err) {
       setError(
@@ -220,7 +249,15 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, appliedFrom, appliedTo]);
+  }, [
+    token,
+    appliedFrom,
+    appliedTo,
+    sellerPage,
+    listingPage,
+    sellerSearch,
+    listingSearch,
+  ]);
 
   useEffect(() => {
     if (token) {
