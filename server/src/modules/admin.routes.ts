@@ -288,6 +288,10 @@ router.get("/analytics", async (req, res, next) => {
       return;
     }
 
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to as string)) {
+      to.setUTCHours(23, 59, 59, 999);
+    }
+
     const dateFilter: Record<string, Date> = {};
     if (from) dateFilter.$gte = from;
     if (to) dateFilter.$lte = to;
