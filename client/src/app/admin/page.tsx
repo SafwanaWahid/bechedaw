@@ -337,6 +337,35 @@ export default function AdminDashboardPage() {
     { id: "audit", label: "Audit logs" },
   ];
 
+  const exportAuditLogs = () => {
+    const headers = ["Action", "Target", "Target ID", "Admin ID", "Date"];
+    const escapeCsv = (value: string) =>
+      `"${String(value).replace(/"/g, '""')}"`;
+
+    const rows = auditLogs.map((log) => [
+      log.action,
+      log.targetType,
+      log.targetId,
+      log.adminId,
+      new Date(log.createdAt).toISOString(),
+    ]);
+
+    const csv = [headers, ...rows]
+      .map((row) => row.map(escapeCsv).join(","))
+      .join("\r\n");
+
+    const blob = new Blob(["\uFEFF", csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `bechedaw-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (isPending || !session || user?.role !== "admin") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f7f7f0] text-[#17251f]">
@@ -765,9 +794,19 @@ export default function AdminDashboardPage() {
                     placeholder="Search actions or target types..."
                     className="w-full rounded-xl border border-[#e6e8df] px-4 py-3 text-sm outline-none focus:border-[#1d5945] sm:max-w-md"
                   />
-                  <p className="text-sm text-[#68766e]">
-                    {auditTotal} recorded action(s)
-                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-sm text-[#68766e]">
+                      {auditTotal} recorded action(s)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={exportAuditLogs}
+                      disabled={auditLogs.length === 0 || auditLoading}
+                      className="rounded-xl bg-[#1d5945] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#164634] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Export CSV
+                    </button>
+                  </div>
                 </div>
 
                 <div className="overflow-hidden rounded-2xl border border-[#e6e8df] bg-white">
