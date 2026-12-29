@@ -291,6 +291,118 @@ router.post("/payments/sslcommerz/ipn", async (req, res) => {
   }
 });
 router.use(requireAuth);
+router.get("/wishlist", async (req: AuthRequest, res, next) => {
+  try {
+    const db = getDatabase();
+    const wishlist = await db.collection<{ userId: ObjectId; listingIds: ObjectId[]; createdAt?: Date }>("wishlists").findOne({
+      userId: req.user!._id,
+    });
+
+    const listingIds = wishlist?.listingIds ?? [];
+
+    const listings = await db
+      .collection("listings")
+      .find({
+        _id: { $in: listingIds },
+        status: "approved",
+      })
+      .toArray();
+
+    res.json({
+      success: true,
+      data: listings,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post(
+  "/wishlist/:listingId",
+  async (req: AuthRequest, res, next) => {
+    try {
+      const listingId = typeof req.params.listingId === "string" ? req.params.listingId : "";
+
+      if (!ObjectId.isValid(listingId)) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid listing ID",
+        });
+        return;
+      }
+
+      const db = getDatabase();
+      const listingObjectId = new ObjectId(listingId);
+
+      const listing = await db.collection("listings").findOne({
+        _id: listingObjectId,
+        status: "approved",
+      });
+
+      if (!listing) {
+        res.status(404).json({
+          success: false,
+          message: "Listing not found",
+        });
+        return;
+      }
+
+      await db.collection<{ userId: ObjectId; listingIds: ObjectId[]; createdAt?: Date }>("wishlists").updateOne(
+        { userId: req.user!._id },
+        {
+          $setOnInsert: {
+            userId: req.user!._id,
+            createdAt: new Date(),
+          },
+          $addToSet: {
+            listingIds: listingObjectId,
+          },
+        },
+        { upsert: true }
+      );
+
+      res.json({
+        success: true,
+        message: "Listing saved to wishlist",
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/wishlist/:listingId",
+  async (req: AuthRequest, res, next) => {
+    try {
+      const listingId = typeof req.params.listingId === "string" ? req.params.listingId : "";
+
+      if (!ObjectId.isValid(listingId)) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid listing ID",
+        });
+        return;
+      }
+
+      await getDatabase().collection<{ userId: ObjectId; listingIds: ObjectId[]; createdAt?: Date }>("wishlists").updateOne(
+        { userId: req.user!._id },
+        {
+          $pull: {
+            listingIds: new ObjectId(listingId),
+          },
+        }
+      );
+
+      res.json({
+        success: true,
+        message: "Listing removed from wishlist",
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 router.post(
   "/seller/apply",
