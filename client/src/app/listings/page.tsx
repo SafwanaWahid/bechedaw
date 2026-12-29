@@ -1,9 +1,9 @@
-﻿
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import SiteHeader from "@/components/site-header";
+import { authClient } from "@/lib/auth-client";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api";
 
@@ -64,6 +64,23 @@ export default function ListingsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [wishlistLoading, setWishlistLoading] = useState<string[]>([]);
+  const [wishlistMessage, setWishlistMessage] = useState("");
+
+  const getAuthHeaders = useCallback(async () => {
+    const tokenResult = await authClient.token();
+    const token = tokenResult.data?.token;
+
+    if (!token) {
+      throw new Error("Please log in to save listings.");
+    }
+
+    return {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    };
+  }, []);
 
   useEffect(() => {
     async function loadCategories() {
@@ -83,6 +100,29 @@ export default function ListingsPage() {
 
     loadCategories();
   }, []);
+
+  useEffect(() => {
+    async function loadWishlist() {
+      try {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API}/wishlist`, {
+          headers,
+          cache: "no-store",
+        });
+
+        if (!response.ok) return;
+
+        const result = await response.json();
+        setSavedIds(
+          (result.data ?? []).map((listing: Listing) => listing._id)
+        );
+      } catch {
+        setSavedIds([]);
+      }
+    }
+
+    loadWishlist();
+  }, [getAuthHeaders]);
 
   const loadListings = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
@@ -165,6 +205,47 @@ export default function ListingsPage() {
 
     return () => controller.abort();
   }, [loadListings]);
+
+  async function toggleWishlist(listingId: string) {
+    if (wishlistLoading.includes(listingId)) return;
+
+    setWishlistLoading((current) => [...current, listingId]);
+    setWishlistMessage("");
+
+    try {
+      const headers = await getAuthHeaders();
+      const isSaved = savedIds.includes(listingId);
+
+      const response = await fetch(`${API}/wishlist/${listingId}`, {
+        method: isSaved ? "DELETE" : "POST",
+        headers,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message ?? "Could not update wishlist.");
+      }
+
+      setSavedIds((current) =>
+        isSaved
+          ? current.filter((id) => id !== listingId)
+          : [...current, listingId]
+      );
+
+      setWishlistMessage(
+        isSaved ? "Listing removed from your wishlist." : "Listing saved to your wishlist."
+      );
+    } catch (err) {
+      setWishlistMessage(
+        err instanceof Error ? err.message : "Could not update wishlist."
+      );
+    } finally {
+      setWishlistLoading((current) =>
+        current.filter((id) => id !== listingId)
+      );
+    }
+  }
 
   function handleFilterChange(
     name: keyof Filters,
@@ -388,6 +469,15 @@ export default function ListingsPage() {
           )}
         </div>
 
+        {wishlistMessage && (
+          <p
+            role="status"
+            className="mt-4 rounded-xl border border-[#dce7dc] bg-white px-4 py-3 text-sm text-[#1d5945]"
+          >
+            {wishlistMessage}
+          </p>
+        )}
+
         {error && (
           <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {error}
@@ -425,53 +515,76 @@ export default function ListingsPage() {
           </div>
         ) : (
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((item) => (
-              <article
-                key={item._id}
-                className="overflow-hidden rounded-3xl border border-[#e7e9e1] bg-white transition hover:-translate-y-1 hover:shadow-lg"
-              >
-                <Link href={`/listings/${item._id}`} className="block">
-                  <div className="flex h-52 items-center justify-center overflow-hidden bg-[#e7eee6] text-6xl">
-                    {item.images?.[0] ? (
-                      <img
-                        src={item.images[0]}
-                        alt={item.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      "✳"
-                    )}
-                  </div>
+            {items.map((item) => {
+              const isSaved = savedIds.includes(item._id);
+              const isSaving = wishlistLoading.includes(item._id);
 
-                  <div className="p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#68766e]">
-                      {item.condition} · {item.location}
-                    </p>
+              return (
+                <article
+                  key={item._id}
+                  className="overflow-hidden rounded-3xl border border-[#e7e9e1] bg-white transition hover:-translate-y-1 hover:shadow-lg"
+                >
+                  <Link href={`/listings/${item._id}`} className="block">
+                    <div className="flex h-52 items-center justify-center overflow-hidden bg-[#e7eee6] text-6xl">
+                      {item.images?.[0] ? (
+                        <img
+                          src={item.images[0]}
+                          alt={item.title}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        "✳"
+                      )}
+                    </div>
 
-                    <h2 className="mt-2 text-lg font-extrabold">
-                      {item.title}
-                    </h2>
+                    <div className="p-5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#68766e]">
+                        {item.condition} · {item.location}
+                      </p>
 
-                    <p className="mt-2 line-clamp-2 text-sm text-[#68766e]">
-                      {item.description}
-                    </p>
+                      <h2 className="mt-2 text-lg font-extrabold">
+                        {item.title}
+                      </h2>
 
-                    <p className="mt-5 text-xl font-black text-[#1d5945]">
-                      ৳{item.price.toLocaleString("en-BD")}
-                    </p>
-                  </div>
-                </Link>
+                      <p className="mt-2 line-clamp-2 text-sm text-[#68766e]">
+                        {item.description}
+                      </p>
 
-                <div className="px-5 pb-5">
-                  <Link
-                    href={`/listings/${item._id}`}
-                    className="block rounded-full bg-[#1d5945] px-5 py-3 text-center text-sm font-bold !text-white transition hover:bg-[#164735]"
-                  >
-                    View Details
+                      <p className="mt-5 text-xl font-black text-[#1d5945]">
+                        ৳{item.price.toLocaleString("en-BD")}
+                      </p>
+                    </div>
                   </Link>
-                </div>
-              </article>
-            ))}
+
+                  <div className="space-y-3 px-5 pb-5">
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(item._id)}
+                      disabled={isSaving}
+                      aria-pressed={isSaved}
+                      className={`w-full rounded-full border px-5 py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                        isSaved
+                          ? "border-[#1d5945] bg-[#edf3ed] text-[#1d5945]"
+                          : "border-[#dfe5dc] bg-white text-[#1d5945] hover:bg-[#f7f7f0]"
+                      }`}
+                    >
+                      {isSaving
+                        ? "Updating..."
+                        : isSaved
+                          ? "♥ Saved to wishlist"
+                          : "♡ Save to wishlist"}
+                    </button>
+
+                    <Link
+                      href={`/listings/${item._id}`}
+                      className="block rounded-full bg-[#1d5945] px-5 py-3 text-center text-sm font-bold !text-white transition hover:bg-[#164735]"
+                    >
+                      View Details
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
 
