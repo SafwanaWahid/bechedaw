@@ -5,6 +5,17 @@ import { getDatabase } from "../config/database";
 import { AuthRequest, requireAuth, requireRole } from "../middleware/auth";
 
 const router = Router();
+function getPendingPagination(query: typeof import("express").request.query) {
+  const page = typeof query.page === "string" ? Number(query.page) : 1;
+  const limit = typeof query.limit === "string" ? Number(query.limit) : 8;
+  const search = typeof query.search === "string" ? query.search.trim().slice(0, 100) : "";
+
+  return { page, limit, search };
+}
+
+function escapeSearch(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 router.use(requireAuth, requireRole("admin"));
 
@@ -86,66 +97,171 @@ router.get("/overview", async (req, res, next) => {
   }
 });
 
-router.get("/listings/pending", async (_req, res, next) => {
+router.get("/listings/pending", async (req, res, next) => {
   try {
-    const listings = await getDatabase()
-      .collection("listings")
-      .aggregate([
-        { $match: { status: "pending" } },
-        {
-          $lookup: {
-            from: "user",
-            localField: "sellerId",
-            foreignField: "_id",
-            as: "seller",
-          },
-        },
-        {
-          $unwind: {
-            path: "$seller",
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-        { $sort: { createdAt: -1 } },
-      ])
-      .toArray();
+    const { page, limit, search } = getPendingPagination(req.query);
 
-    res.json({ success: true, data: listings });
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 40
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters",
+      });
+      return;
+    }
+
+    const matchStages: Record<string, unknown>[] = [
+      { $match: { status: "pending" } },
+      {
+        $lookup: {
+          from: "user",
+          localField: "sellerId",
+          foreignField: "_id",
+          as: "seller",
+        },
+      },
+      {
+        $unwind: {
+          path: "$seller",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+    ];
+
+    if (search) {
+      const regex = new RegExp(escapeSearch(search), "i");
+      matchStages.push({
+        $match: {
+          $or: [
+            { title: regex },
+            { location: regex },
+            { "seller.name": regex },
+            { "seller.email": regex },
+          ],
+        },
+      });
+    }
+
+    const collection = getDatabase().collection("listings");
+
+    const [items, countResult] = await Promise.all([
+      collection
+        .aggregate([
+          ...matchStages,
+          { $sort: { createdAt: -1 } },
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+        ])
+        .toArray(),
+      collection
+        .aggregate([...matchStages, { $count: "total" }])
+        .toArray(),
+    ]);
+
+    const total = countResult[0]?.total ?? 0;
+
+    res.json({
+      success: true,
+      data: {
+        items,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (e) {
     next(e);
   }
 });
 
-router.get("/sellers/pending", async (_req, res, next) => {
+router.get("/sellers/pending", async (req, res, next) => {
   try {
-    const applications = await getDatabase()
-      .collection("sellerApplications")
-      .aggregate([
-        { $match: { status: "pending" } },
-        {
-          $lookup: {
-            from: "user",
-            localField: "userId",
-            foreignField: "_id",
-            as: "user",
-          },
-        },
-        {
-          $unwind: {
-            path: "$user",
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-        { $sort: { createdAt: -1 } },
-      ])
-      .toArray();
+    const { page, limit, search } = getPendingPagination(req.query);
 
-    res.json({ success: true, data: applications });
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 40
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters",
+      });
+      return;
+    }
+
+    const matchStages: Record<string, unknown>[] = [
+      { $match: { status: "pending" } },
+      {
+        $lookup: {
+          from: "user",
+          localField: "userId",
+          foreignField: "_id",
+          as: "user",
+        },
+      },
+      {
+        $unwind: {
+          path: "$user",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+    ];
+
+    if (search) {
+      const regex = new RegExp(escapeSearch(search), "i");
+      matchStages.push({
+        $match: {
+          $or: [
+            { businessName: regex },
+            { businessDescription: regex },
+            { "user.name": regex },
+            { "user.email": regex },
+          ],
+        },
+      });
+    }
+
+    const collection = getDatabase().collection("sellerApplications");
+
+    const [items, countResult] = await Promise.all([
+      collection
+        .aggregate([
+          ...matchStages,
+          { $sort: { createdAt: -1 } },
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+        ])
+        .toArray(),
+      collection
+        .aggregate([...matchStages, { $count: "total" }])
+        .toArray(),
+    ]);
+
+    const total = countResult[0]?.total ?? 0;
+
+    res.json({
+      success: true,
+      data: {
+        items,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (e) {
     next(e);
   }
 });
-
 router.patch("/listings/:id/status", async (req, res, next) => {
   try {
     const id = typeof req.params.id === "string" ? req.params.id : "";
