@@ -78,7 +78,16 @@ type PendingPage<T> = {
   totalPages: number;
 };
 
-type Section = "overview" | "listings" | "sellers" | "analytics";
+type AuditLog = {
+  _id: string;
+  adminId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  createdAt: string;
+};
+
+type Section = "overview" | "listings" | "sellers" | "analytics" | "audit";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -88,6 +97,12 @@ export default function AdminDashboardPage() {
   const [listings, setListings] = useState<AdminListing[]>([]);
   const [applications, setApplications] = useState<SellerApplication[]>([]);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditTotalPages, setAuditTotalPages] = useState(1);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [activeSection, setActiveSection] = useState<Section>("overview");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -225,6 +240,38 @@ export default function AdminDashboardPage() {
     sellerSearch,
   ]);
 
+  async function loadAuditLogs() {
+    try {
+      setAuditLoading(true);
+      setError("");
+
+      const query = new URLSearchParams({
+        page: String(auditPage),
+        limit: "10",
+      });
+
+      if (auditSearch.trim()) query.set("search", auditSearch.trim());
+
+      const data = await request<PendingPage<AuditLog>>(
+        `/admin/audit-logs?${query.toString()}`
+      );
+
+      setAuditLogs(data.items);
+      setAuditTotal(data.total);
+      setAuditTotalPages(Math.max(1, data.totalPages));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load audit logs.");
+    } finally {
+      setAuditLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activeSection === "audit" && !isPending && session && user?.role === "admin") {
+      loadAuditLogs();
+    }
+  }, [activeSection, auditPage, auditSearch, isPending, session, user?.role]);
+
   async function updateStatus(
     type: "listings" | "sellers",
     id: string,
@@ -287,6 +334,7 @@ export default function AdminDashboardPage() {
     { id: "listings", label: "Listings" },
     { id: "sellers", label: "Seller applications" },
     { id: "analytics", label: "Analytics" },
+    { id: "audit", label: "Audit logs" },
   ];
 
   if (isPending || !session || user?.role !== "admin") {
@@ -694,6 +742,104 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                 )}
+              </section>
+            )}
+
+            {activeSection === "audit" && (
+              <section className="mt-8">
+                <div className="mb-6">
+                  <h2 className="text-2xl font-bold">Admin audit logs</h2>
+                  <p className="mt-2 text-sm text-[#68766e]">
+                    A record of seller and listing moderation actions.
+                  </p>
+                </div>
+
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6e8df] bg-white p-4">
+                  <input
+                    type="search"
+                    value={auditSearch}
+                    onChange={(event) => {
+                      setAuditSearch(event.target.value);
+                      setAuditPage(1);
+                    }}
+                    placeholder="Search actions or target types..."
+                    className="w-full rounded-xl border border-[#e6e8df] px-4 py-3 text-sm outline-none focus:border-[#1d5945] sm:max-w-md"
+                  />
+                  <p className="text-sm text-[#68766e]">
+                    {auditTotal} recorded action(s)
+                  </p>
+                </div>
+
+                <div className="overflow-hidden rounded-2xl border border-[#e6e8df] bg-white">
+                  {auditLoading ? (
+                    <p className="p-8 text-center text-sm text-[#68766e]">
+                      Loading audit logs...
+                    </p>
+                  ) : auditLogs.length === 0 ? (
+                    <p className="p-8 text-center text-sm text-[#68766e]">
+                      No audit logs found.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[760px] text-left text-sm">
+                        <thead className="bg-[#f7f7f0] text-[#68766e]">
+                          <tr>
+                            <th className="px-5 py-4 font-semibold">Action</th>
+                            <th className="px-5 py-4 font-semibold">Target</th>
+                            <th className="px-5 py-4 font-semibold">Target ID</th>
+                            <th className="px-5 py-4 font-semibold">Admin ID</th>
+                            <th className="px-5 py-4 font-semibold">Date</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#e6e8df]">
+                          {auditLogs.map((log) => (
+                            <tr key={log._id}>
+                              <td className="px-5 py-4 font-semibold capitalize text-[#1d5945]">
+                                {formatStatus(log.action)}
+                              </td>
+                              <td className="px-5 py-4 capitalize">
+                                {formatStatus(log.targetType)}
+                              </td>
+                              <td className="px-5 py-4 font-mono text-xs text-[#68766e]">
+                                {log.targetId}
+                              </td>
+                              <td className="px-5 py-4 font-mono text-xs text-[#68766e]">
+                                {log.adminId}
+                              </td>
+                              <td className="px-5 py-4 text-[#68766e]">
+                                {new Date(log.createdAt).toLocaleString("en-BD")}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-[#68766e]">
+                    Page {auditPage} of {auditTotalPages}
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={auditPage <= 1 || auditLoading}
+                      onClick={() => setAuditPage((page) => Math.max(1, page - 1))}
+                      className="rounded-xl border border-[#e6e8df] px-4 py-2 text-sm font-semibold text-[#1d5945] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={auditPage >= auditTotalPages || auditLoading}
+                      onClick={() => setAuditPage((page) => Math.min(auditTotalPages, page + 1))}
+                      className="rounded-xl bg-[#1d5945] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
               </section>
             )}
 
