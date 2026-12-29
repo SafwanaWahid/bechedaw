@@ -87,6 +87,10 @@ export default function AdminDashboardPage() {
   const [actionId, setActionId] = useState("");
   const [listingSearch, setListingSearch] = useState("");
   const [sellerSearch, setSellerSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [appliedFrom, setAppliedFrom] = useState("");
+  const [appliedTo, setAppliedTo] = useState("");
 
   const user = session?.user as
     | {
@@ -138,17 +142,22 @@ export default function AdminDashboardPage() {
     return result.data as T;
   }
 
-  async function loadDashboard() {
+  async function loadDashboard(from = appliedFrom, to = appliedTo) {
     try {
       setLoading(true);
       setError("");
 
+      const query = new URLSearchParams();
+      if (from) query.set("from", from);
+      if (to) query.set("to", to);
+      const suffix = query.toString() ? `?${query.toString()}` : "";
+
       const [overviewData, listingData, sellerData, analyticsData] =
         await Promise.all([
-          request<Overview>("/admin/overview"),
+          request<Overview>(`/admin/overview${suffix}`),
           request<AdminListing[]>("/admin/listings/pending"),
           request<SellerApplication[]>("/admin/sellers/pending"),
-          request<Analytics>("/admin/analytics"),
+          request<Analytics>(`/admin/analytics${suffix}`),
         ]);
 
       setOverview(overviewData);
@@ -170,7 +179,7 @@ export default function AdminDashboardPage() {
     if (!isPending && session && user?.role === "admin") {
       loadDashboard();
     }
-  }, [isPending, session, user?.role]);
+  }, [isPending, session, user?.role, appliedFrom, appliedTo]);
 
   const filteredListings = listings.filter((listing) => {
     const query = listingSearch.trim().toLowerCase();
@@ -282,7 +291,7 @@ export default function AdminDashboardPage() {
 
           <button
             type="button"
-            onClick={loadDashboard}
+            onClick={() => loadDashboard()}
             disabled={loading}
             className="rounded-xl border border-[#dfe5dc] bg-white px-5 py-3 text-sm font-semibold text-[#1d5945] transition hover:bg-[#edf3ed] disabled:opacity-50"
           >
@@ -317,6 +326,53 @@ export default function AdminDashboardPage() {
           ))}
         </div>
 
+        {(activeSection === "overview" || activeSection === "analytics") && (
+          <div className="mt-6 flex flex-wrap items-end gap-3 rounded-2xl border border-[#e6e8df] bg-white p-5">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-[#68766e]">From</label>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(event) => setDateFrom(event.target.value)}
+                className="rounded-xl border border-[#dfe5dc] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-[#68766e]">To</label>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(event) => setDateTo(event.target.value)}
+                className="rounded-xl border border-[#dfe5dc] px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAppliedFrom(dateFrom);
+                setAppliedTo(dateTo);
+              }}
+              disabled={loading}
+              className="rounded-xl bg-[#1d5945] px-5 py-2.5 text-sm font-semibold !text-white disabled:opacity-50"
+            >
+              Apply filters
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+                setAppliedFrom("");
+                setAppliedTo("");
+              }}
+              disabled={loading}
+              className="rounded-xl border border-[#dfe5dc] px-5 py-2.5 text-sm font-semibold text-[#1d5945] disabled:opacity-50"
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
         {error && (
           <div className="mt-6 rounded-2xl border border-red-200 bg-white p-5 text-sm text-red-700">
             {error}

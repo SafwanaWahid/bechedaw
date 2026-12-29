@@ -125,6 +125,10 @@ export default function AdminDashboardPage() {
   const [actionId, setActionId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [appliedFrom, setAppliedFrom] = useState("");
+  const [appliedTo, setAppliedTo] = useState("");
 
   const user = session?.user as
     | {
@@ -182,22 +186,27 @@ export default function AdminDashboardPage() {
     };
   }, [isPending, session, isAdmin]);
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (from = appliedFrom, to = appliedTo) => {
     if (!token) return;
 
     setLoading(true);
     setError("");
 
     try {
+      const query = new URLSearchParams();
+      if (from) query.set("from", from);
+      if (to) query.set("to", to);
+      const suffix = query.toString() ? `?${query.toString()}` : "";
+
       const [overviewResult, sellerResult, listingResult, analyticsResult] =
         await Promise.all([
-          adminRequest<ApiResponse<AdminOverview>>(token, "/overview"),
+          adminRequest<ApiResponse<AdminOverview>>(token, `/overview${suffix}`),
           adminRequest<ApiResponse<SellerApplication[]>>(
             token,
             "/sellers/pending"
           ),
           adminRequest<ApiResponse<Listing[]>>(token, "/listings/pending"),
-          adminRequest<ApiResponse<Analytics>>(token, "/analytics"),
+          adminRequest<ApiResponse<Analytics>>(token, `/analytics${suffix}`),
         ]);
 
       setOverview(overviewResult.data);
@@ -211,7 +220,7 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, appliedFrom, appliedTo]);
 
   useEffect(() => {
     if (token) {
@@ -347,6 +356,53 @@ export default function AdminDashboardPage() {
           ))}
         </nav>
 
+        {(activeTab === "overview" || activeTab === "analytics") && (
+          <div className="mt-6 flex flex-wrap items-end gap-3 rounded-2xl border border-[#e6e8df] bg-white p-5">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-[#68766e]">From</label>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(event) => setDateFrom(event.target.value)}
+                className="rounded-xl border border-[#dfe5dc] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-[#68766e]">To</label>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(event) => setDateTo(event.target.value)}
+                className="rounded-xl border border-[#dfe5dc] px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAppliedFrom(dateFrom);
+                setAppliedTo(dateTo);
+              }}
+              disabled={loading}
+              className="rounded-xl bg-[#1d5945] px-5 py-2.5 text-sm font-semibold !text-white disabled:opacity-50"
+            >
+              Apply filters
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+                setAppliedFrom("");
+                setAppliedTo("");
+              }}
+              disabled={loading}
+              className="rounded-xl border border-[#dfe5dc] px-5 py-2.5 text-sm font-semibold text-[#1d5945] disabled:opacity-50"
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
         {error && (
           <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {error}
